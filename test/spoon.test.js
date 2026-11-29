@@ -171,6 +171,73 @@ test("polls only while a watched app runs", async (t) => {
   assert.deepEqual(shown(), [[MAIL, "⁵"]]);
 });
 
+test("a shorter refreshInterval takes effect while running", async (t) => {
+  const { spoon, dock, shown, ctl } = setup(t);
+  spoon.start();
+  spoon.configure({ refreshInterval: 1 });
+  dock({ Mail: "6" });
+  await ctl.advance(2);
+  assert.deepEqual(shown(), [[MAIL, "⁶"]]);
+});
+
+test("a longer refreshInterval takes effect while running", async (t) => {
+  const { spoon, dock, shown, ctl } = setup(t);
+  spoon.start();
+  spoon.configure({ refreshInterval: 60 });
+  const before = shown();
+  dock({ Mail: "6", Slack: "3" });
+  await ctl.advance(30);
+  assert.deepEqual(shown(), before);
+  await ctl.advance(30);
+  assert.deepEqual(shown(), [
+    [MAIL, "⁶"],
+    [SLACK, "³"],
+  ]);
+});
+
+test("watching an app that is already running starts polling at once", (t) => {
+  const { spoon, shown } = setup(t, { running: [MAIL], watch: [NOTES] });
+  spoon.start();
+  assert.deepEqual(shown(), NOTHING);
+  spoon.configure({ appsToWatch: [MAIL] });
+  assert.deepEqual(shown(), [[MAIL, "⁵"]]);
+});
+
+test("no longer watching any running app stops polling and clears the items", async (t) => {
+  const { spoon, ctl, dock, shown } = setup(t, {
+    running: [MAIL],
+    watch: [MAIL],
+  });
+  spoon.start();
+  assert.deepEqual(shown(), [[MAIL, "⁵"]]);
+  spoon.configure({ appsToWatch: [NOTES] });
+  assert.deepEqual(shown(), NOTHING);
+  dock({ Mail: "9" });
+  await ctl.advance(60);
+  assert.deepEqual(shown(), NOTHING);
+});
+
+test("changing the watched apps keeps polling while one still runs", async (t) => {
+  const { spoon, ctl, dock, shown } = setup(t);
+  spoon.start();
+  spoon.configure({ appsToWatch: [SLACK] });
+  assert.deepEqual(shown(), [[SLACK, "³"]]);
+  dock({ Slack: "4" });
+  await ctl.advance(spoon.refreshInterval);
+  assert.deepEqual(shown(), [[SLACK, "⁴"]]);
+});
+
+test("configure() does not start polling while nothing is running", async (t) => {
+  const { spoon, ctl, shown } = setup(t, { running: [NOTES] });
+  spoon.configure({ refreshInterval: 1 });
+  spoon.start();
+  spoon.configure({ refreshInterval: 2 });
+  await ctl.advance(10);
+  assert.deepEqual(shown(), NOTHING);
+  ctl.launch({ bundleID: MAIL, name: "Mail" });
+  assert.deepEqual(shown(), [[MAIL, "⁵"]]);
+});
+
 test("ignores apps that are not watched", (t) => {
   const { spoon, ctl, shown } = setup(t, { running: [] });
   spoon.start();
