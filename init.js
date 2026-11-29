@@ -4,21 +4,17 @@ const { name } = require("./spoon.json");
 const DOCK = "com.apple.dock";
 const ICON_SIZE = 19;
 const SUPERSCRIPT = { digits: "⁰¹²³⁴⁵⁶⁷⁸⁹", plus: "⁺" };
-const SUBSCRIPT = { digits: "₀₁₂₃₄₅₆₇₈₉", plus: "₊" };
 const SETTINGS = [
   "appsToWatch",
   "refreshInterval",
   "nothingIndicator",
   "infiniteThreshold",
-  "snoozeOnClick",
 ];
 
 /** @type {Map<string, HSMenuBarItem>} the item of each badged app, by bundle ID */
 const items = new Map();
 /** @type {Map<string, HSImage>} */
 const icons = new Map();
-/** @type {Map<string, number>} the part of each app's count that was clicked away */
-const snoozed = new Map();
 /** @type {HSMenuBarItem | null} */
 let indicator = null;
 /** @type {HSTimer | null} */
@@ -114,23 +110,12 @@ function showIndicator() {
   indicator.title = AppBadgeWatcher.nothingIndicator;
 }
 
-function snooze() {
-  for (const [bundleID, count] of readBadges() ?? []) {
-    snoozed.set(bundleID, count);
-  }
-  rendered = null;
-  // Not from inside the click: the refresh may destroy the item that was clicked.
-  hs.timer.doAfter(0, refresh);
-}
-
 /** @param {Map<string, number>} badges */
 function render(badges) {
   const shown = new Set();
   for (const bundleID of AppBadgeWatcher.appsToWatch) {
     const count = badges.get(bundleID);
     if (!count) continue;
-    if ((snoozed.get(bundleID) ?? 0) > count) snoozed.delete(bundleID);
-    const held = snoozed.get(bundleID) ?? 0;
     const icon = iconFor(bundleID);
     if (!icon) continue;
     let item = items.get(bundleID);
@@ -140,8 +125,7 @@ function render(badges) {
     }
     item.setIcon(icon);
     item.setTooltip(appNamed(bundleID)?.name ?? bundleID);
-    item.title = script(count - held, SUPERSCRIPT) + script(held, SUBSCRIPT);
-    item.setClickCallback(AppBadgeWatcher.snoozeOnClick ? snooze : null);
+    item.title = script(count, SUPERSCRIPT);
     shown.add(bundleID);
   }
   if (!shown.size) return showIndicator();
@@ -155,9 +139,6 @@ function update() {
   if (!running) return;
   const badges = readBadges();
   if (!badges) return;
-  for (const bundleID of [...snoozed.keys()]) {
-    if (!badges.has(bundleID)) snoozed.delete(bundleID);
-  }
   const state = JSON.stringify([...badges].sort());
   if (state === rendered) return;
   render(badges);
@@ -199,7 +180,6 @@ function onQuit(app) {
   if (!bundleID || !AppBadgeWatcher.appsToWatch.includes(bundleID)) return;
   if (watchedRunning(bundleID)) return;
   stopPolling();
-  snoozed.clear();
   rendered = null;
   showIndicator();
 }
@@ -217,8 +197,6 @@ const AppBadgeWatcher = {
   nothingIndicator: "・",
   /** Counts above this show as a plus sign. */
   infiniteThreshold: 9,
-  /** Whether clicking an app's item snoozes its current count. */
-  snoozeOnClick: true,
 
   /**
    * Sets any of the properties above.
@@ -260,7 +238,6 @@ const AppBadgeWatcher = {
     stopPolling();
     hideIndicator();
     for (const bundleID of [...items.keys()]) removeItem(bundleID);
-    snoozed.clear();
     icons.clear();
     rendered = null;
     return AppBadgeWatcher;

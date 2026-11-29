@@ -124,51 +124,18 @@ test("follows badges as they change, item by item", async (t) => {
   assert.equal(ctl.menubarItems.length, count);
 });
 
-test("clicking an item snoozes what it shows", async (t) => {
-  const { spoon, dock, shown, click, next } = setup(t, { watch: [MAIL] });
-  spoon.start();
-  await click(MAIL);
-  assert.deepEqual(shown(), [[MAIL, "₅"]]);
-  dock({ Mail: "8" });
-  await next();
-  assert.deepEqual(shown(), [[MAIL, "³₅"]]);
-  await click(MAIL);
-  assert.deepEqual(shown(), [[MAIL, "₈"]]);
-});
-
-test("a count below the snoozed one ends the snooze", async (t) => {
-  const { spoon, dock, shown, click, next } = setup(t, { watch: [MAIL] });
-  spoon.start();
-  await click(MAIL);
-  dock({ Mail: "2" });
-  await next();
-  assert.deepEqual(shown(), [[MAIL, "²"]]);
-});
-
-test("a cleared badge forgets its snooze", async (t) => {
-  const { spoon, dock, shown, click, next } = setup(t);
-  spoon.start();
-  await click(MAIL);
-  dock({ Slack: "3" });
-  await next();
-  dock({ Mail: "6", Slack: "3" });
-  await next();
-  assert.deepEqual(shown().at(-1), [MAIL, "⁶"]);
-});
-
-test("a snoozed count over the threshold shows as a subscript plus", async (t) => {
-  const { spoon, dock, shown, click } = setup(t, { watch: [MAIL] });
-  dock({ Mail: "11" });
-  spoon.start();
-  await click(MAIL);
-  assert.deepEqual(shown(), [[MAIL, "₊"]]);
-});
-
-test("without snoozeOnClick, items do nothing when clicked", (t) => {
+test("items do nothing when clicked", (t) => {
   const { spoon, itemFor } = setup(t);
-  spoon.snoozeOnClick = false;
   spoon.start();
   assert.throws(() => itemFor(MAIL).click(), /no click callback/);
+});
+
+test("configure() no longer knows snoozeOnClick", (t) => {
+  const { spoon } = setup(t);
+  assert.throws(
+    () => spoon.configure({ snoozeOnClick: true }),
+    /unknown setting 'snoozeOnClick'/,
+  );
 });
 
 test("an app without an icon is left out", (t) => {
