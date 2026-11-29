@@ -1,0 +1,7 @@
+{
+  "name": "AppBadgeWatcher",
+  "author": "Hugo Haas",
+  "version": "0.0.0",
+  "description": "Dock badge counts of chosen apps in the menu bar",
+  "minimumHSVersion": "1.0.0-beta.4"
+}
