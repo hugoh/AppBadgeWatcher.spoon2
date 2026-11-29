@@ -195,6 +195,38 @@ test("a longer refreshInterval takes effect while running", async (t) => {
   ]);
 });
 
+test("watching an app that is already running starts polling at once", (t) => {
+  const { spoon, shown } = setup(t, { running: [MAIL], watch: [NOTES] });
+  spoon.start();
+  assert.deepEqual(shown(), NOTHING);
+  spoon.configure({ appsToWatch: [MAIL] });
+  assert.deepEqual(shown(), [[MAIL, "⁵"]]);
+});
+
+test("no longer watching any running app stops polling and clears the items", async (t) => {
+  const { spoon, ctl, dock, shown } = setup(t, {
+    running: [MAIL],
+    watch: [MAIL],
+  });
+  spoon.start();
+  assert.deepEqual(shown(), [[MAIL, "⁵"]]);
+  spoon.configure({ appsToWatch: [NOTES] });
+  assert.deepEqual(shown(), NOTHING);
+  dock({ Mail: "9" });
+  await ctl.advance(60);
+  assert.deepEqual(shown(), NOTHING);
+});
+
+test("changing the watched apps keeps polling while one still runs", async (t) => {
+  const { spoon, ctl, dock, shown } = setup(t);
+  spoon.start();
+  spoon.configure({ appsToWatch: [SLACK] });
+  assert.deepEqual(shown(), [[SLACK, "³"]]);
+  dock({ Slack: "4" });
+  await ctl.advance(spoon.refreshInterval);
+  assert.deepEqual(shown(), [[SLACK, "⁴"]]);
+});
+
 test("configure() does not start polling while nothing is running", async (t) => {
   const { spoon, ctl, shown } = setup(t, { running: [NOTES] });
   spoon.configure({ refreshInterval: 1 });

@@ -210,10 +210,12 @@ const AppBadgeWatcher = {
       Object.assign(AppBadgeWatcher, { [key]: value });
     }
     rendered = null;
-    // The timer keeps the interval it was made with.
-    if (timer && "refreshInterval" in options) {
+    // The timer keeps the interval it was made with, and the watched apps may
+    // have changed whether anything needs polling.
+    if (running) {
       stopPolling();
-      startPolling();
+      if (watchedRunning()) startPolling();
+      else showIndicator();
     }
     return AppBadgeWatcher;
   },
