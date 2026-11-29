@@ -18,8 +18,7 @@ hs.spoons
 ```
 
 Each badged app gets its own menu bar item: its icon and the count, with a plus sign over
-`infiniteThreshold`. Clicking an item snoozes that count, shown as a subscript; set `snoozeOnClick: false` to
-turn that off. With no badge, `nothingIndicator` is shown. See the
+`infiniteThreshold`. With no badge, `nothingIndicator` is shown. See the
 [API reference](https://appbadgewatcher-spoon2.larve.net/) for every setting.
 
 Reading badges needs Accessibility permission. Menu bar positions are not remembered across reloads.
