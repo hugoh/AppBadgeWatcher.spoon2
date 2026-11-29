@@ -1,5 +1,6 @@
 // @ts-check
 const { name } = require("./spoon.json");
+const { applySettings, createLog, guard } = require("./lib/vendor/hs2-kit.js");
 
 const DOCK = "com.apple.dock";
 const ICON_SIZE = 19;
@@ -23,11 +24,7 @@ let timer = null;
 let rendered = null;
 let running = false;
 
-const log = {
-  info: (/** @type {string} */ text) => console.info(`[${name}] ${text}`),
-  warn: (/** @type {string} */ text) => console.warn(`[${name}] ${text}`),
-  error: (/** @type {string} */ text) => console.error(`[${name}] ${text}`),
-};
+const log = createLog(name);
 
 /** @param {string} bundleID */
 const appNamed = (bundleID) => hs.application.matchingBundleID(bundleID);
@@ -146,13 +143,9 @@ function update() {
 }
 
 /** An hs.timer stops for good when its callback throws. */
-function refresh() {
-  try {
-    update();
-  } catch (error) {
-    log.error(`badge refresh failed: ${error}`);
-  }
-}
+const refresh = guard(update, (error) =>
+  log.error(`badge refresh failed: ${error}`),
+);
 
 function startPolling() {
   if (timer) return;
@@ -203,12 +196,7 @@ const AppBadgeWatcher = {
    * @param {object} options
    */
   configure(options) {
-    for (const [key, value] of Object.entries(options)) {
-      if (!SETTINGS.includes(key)) {
-        throw new Error(`${name}: unknown setting '${key}'`);
-      }
-      Object.assign(AppBadgeWatcher, { [key]: value });
-    }
+    applySettings(AppBadgeWatcher, SETTINGS, options, name);
     rendered = null;
     // The timer keeps the interval it was made with, and the watched apps may
     // have changed whether anything needs polling.
