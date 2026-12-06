@@ -299,3 +299,47 @@ test("configure() rejects settings that do not exist", (t) => {
     /unknown setting 'grayscaleIcon'/,
   );
 });
+
+test("a quit app's item goes at once while another watched app runs", (t) => {
+  const { spoon, ctl, dock, shown } = setup(t);
+  spoon.start();
+  dock({ Mail: "5" });
+  ctl.quit(SLACK);
+  assert.deepEqual(shown(), [[MAIL, "⁵"]]);
+});
+
+test("configure() rejects values that would break polling", (t) => {
+  const { spoon } = setup(t);
+  spoon.start();
+  assert.throws(
+    () => spoon.configure({ appsToWatch: MAIL }),
+    /appsToWatch must be an array/,
+  );
+  assert.throws(
+    () => spoon.configure({ refreshInterval: 0 }),
+    /refreshInterval must be above 0/,
+  );
+  assert.deepEqual(spoon.appsToWatch, [MAIL, SLACK]);
+  assert.equal(spoon.refreshInterval, 15);
+});
+
+test("a failure when an app launches is logged, not thrown", (t) => {
+  const { spoon, hs, ctl } = setup(t, { running: [NOTES] });
+  spoon.start();
+  const error = t.mock.method(console, "error", () => {});
+  hs.timer.doEvery = () => {
+    throw new Error("no timer");
+  };
+  ctl.launch({ bundleID: MAIL, name: "Mail" });
+  assert.match(String(error.mock.calls[0].arguments[0]), /no timer/);
+});
+
+test("two watched apps with one name: the first is shown, a debug line says so", (t) => {
+  const { spoon, ctl, shown } = setup(t, { running: [MAIL] });
+  ctl.addApp({ bundleID: "com.example.mail2", name: "Mail" });
+  spoon.appsToWatch = [MAIL, "com.example.mail2"];
+  const debug = t.mock.method(console, "debug", () => {});
+  spoon.start();
+  assert.deepEqual(shown(), [[MAIL, "⁵"]]);
+  assert.match(String(debug.mock.calls[0].arguments[0]), /same name/);
+});
