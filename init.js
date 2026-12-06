@@ -12,12 +12,6 @@ const SETTINGS = [
   "infiniteThreshold",
 ];
 
-/**
- * @typedef {object} Options
- * @property {unknown} [appsToWatch]
- * @property {unknown} [refreshInterval]
- */
-
 /** @type {Map<string, HSMenuBarItem>} the item of each badged app, by bundle ID */
 const items = new Map();
 /** @type {Map<string, HSImage>} */
@@ -216,7 +210,7 @@ const AppBadgeWatcher = {
 
   /**
    * Sets any of the properties above.
-   * @param {Options} options
+   * @param {{ appsToWatch?: unknown, refreshInterval?: unknown }} options
    */
   configure(options) {
     if ("appsToWatch" in options && !Array.isArray(options.appsToWatch)) {
