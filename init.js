@@ -12,6 +12,12 @@ const SETTINGS = [
   "infiniteThreshold",
 ];
 
+/**
+ * @typedef {object} Options
+ * @property {unknown} [appsToWatch]
+ * @property {unknown} [refreshInterval]
+ */
+
 /** @type {Map<string, HSMenuBarItem>} the item of each badged app, by bundle ID */
 const items = new Map();
 /** @type {Map<string, HSImage>} */
@@ -42,7 +48,12 @@ function readBadges() {
   const watched = new Map();
   for (const bundleID of AppBadgeWatcher.appsToWatch) {
     const appName = appNamed(bundleID)?.name;
-    if (appName) watched.set(appName, bundleID);
+    if (!appName) continue;
+    if (watched.has(appName)) {
+      log.debug(`${bundleID} has the same name as ${watched.get(appName)}`);
+      continue;
+    }
+    watched.set(appName, bundleID);
   }
   const found = new Map();
   try {
@@ -68,16 +79,17 @@ function readBadges() {
   return found;
 }
 
-/**
- * @param {number} count
- * @param {{digits: string, plus: string}} glyphs
- */
-function script(count, glyphs) {
+/** @param {number} count */
+function script(count) {
   if (count <= 0) return "";
-  if (count > AppBadgeWatcher.infiniteThreshold) return glyphs.plus;
-  return String(count).replace(/\d/g, (digit) => glyphs.digits[Number(digit)]);
+  if (count > AppBadgeWatcher.infiniteThreshold) return SUPERSCRIPT.plus;
+  return String(count).replace(
+    /\d/g,
+    (digit) => SUPERSCRIPT.digits[Number(digit)],
+  );
 }
 
+// shortcut: icons are cached until stop(), so an app's new icon needs a reload.
 /** @param {string} bundleID */
 function iconFor(bundleID) {
   let icon = icons.get(bundleID) ?? null;
@@ -122,7 +134,7 @@ function render(badges) {
     }
     item.setIcon(icon);
     item.setTooltip(appNamed(bundleID)?.name ?? bundleID);
-    item.title = script(count, SUPERSCRIPT);
+    item.title = script(count);
     shown.add(bundleID);
   }
   if (!shown.size) return showIndicator();
@@ -161,21 +173,32 @@ function stopPolling() {
 // The Dock posts no notification when a badge changes, so badges are polled,
 // and only while a watched app runs.
 /** @param {HSApplication | null} app */
-function onLaunch(app) {
+function launched(app) {
   if (app?.bundleID && AppBadgeWatcher.appsToWatch.includes(app.bundleID)) {
     startPolling();
   }
 }
 
 /** @param {HSApplication | null} app */
-function onQuit(app) {
+function quit(app) {
   const bundleID = app?.bundleID;
   if (!bundleID || !AppBadgeWatcher.appsToWatch.includes(bundleID)) return;
-  if (watchedRunning(bundleID)) return;
+  if (watchedRunning(bundleID)) {
+    rendered = null;
+    refresh();
+    return;
+  }
   stopPolling();
   rendered = null;
   showIndicator();
 }
+
+const onLaunch = guard(launched, (error) =>
+  log.error(`cannot handle a launch: ${error}`),
+);
+const onQuit = guard(quit, (error) =>
+  log.error(`cannot handle a quit: ${error}`),
+);
 
 /**
  * Dock badge counts of chosen apps in the menu bar.
@@ -193,9 +216,18 @@ const AppBadgeWatcher = {
 
   /**
    * Sets any of the properties above.
-   * @param {object} options
+   * @param {Options} options
    */
   configure(options) {
+    if ("appsToWatch" in options && !Array.isArray(options.appsToWatch)) {
+      throw new Error(`${name}: appsToWatch must be an array`);
+    }
+    if (
+      "refreshInterval" in options &&
+      !(Number(options.refreshInterval) > 0)
+    ) {
+      throw new Error(`${name}: refreshInterval must be above 0`);
+    }
     applySettings(AppBadgeWatcher, SETTINGS, options, name);
     rendered = null;
     // The timer keeps the interval it was made with, and the watched apps may
