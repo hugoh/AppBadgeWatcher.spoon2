@@ -37,11 +37,12 @@ function setup(t, { running = [MAIL, SLACK], watch = [MAIL, SLACK] } = {}) {
   spoon.appsToWatch = watch;
   t.after(() => spoon.stop());
 
-  /** The live menu bar items, as [icon's app or null, title]. */
+  /** The shown menu bar items left to right, as [icon's app or null, title]. */
   const shown = () =>
     ctl.menubarItems
-      .filter((r) => !r.destroyed)
-      .map((r) => [r.icon?.name ?? null, r.item.title]);
+      .filter((r) => !r.destroyed && r.visible)
+      .map((r) => [r.icon?.name ?? null, r.item.title])
+      .reverse();
   const itemFor = (id) =>
     ctl.menubarItems.find((r) => !r.destroyed && r.icon?.name === id);
   const click = async (id) => {
@@ -118,10 +119,35 @@ test("follows badges as they change, item by item", async (t) => {
   dock({});
   await next();
   assert.deepEqual(shown(), NOTHING);
-  assert.equal(mail.destroyed, true);
+  assert.equal(mail.visible, false);
   const count = ctl.menubarItems.length;
   await next();
   assert.equal(ctl.menubarItems.length, count);
+});
+
+test("never creates items after start, so positions hold", async (t) => {
+  const { spoon, ctl, dock, shown, next } = setup(t);
+  dock({});
+  spoon.start();
+  const created = [...ctl.menubarItems];
+  dock({ Slack: "1" });
+  await next();
+  dock({ Slack: "1", Mail: "2" });
+  await next();
+  dock({ Mail: "2" });
+  await next();
+  dock({});
+  await next();
+  assert.deepEqual(ctl.menubarItems, created);
+  assert.ok(created.every((r) => !r.destroyed));
+  assert.deepEqual(shown(), NOTHING);
+});
+
+test("creates items last-to-first, as macOS adds new ones on the left", (t) => {
+  const { spoon, ctl } = setup(t);
+  spoon.start();
+  const icons = ctl.menubarItems.flatMap((r) => (r.icon ? [r.icon.name] : []));
+  assert.deepEqual(icons, [SLACK, MAIL]);
 });
 
 test("items do nothing when clicked", (t) => {
