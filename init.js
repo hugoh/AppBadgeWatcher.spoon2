@@ -1,6 +1,11 @@
 // @ts-check
 const { name } = require("./spoon.json");
-const { applySettings, createLog, guard } = require("./lib/vendor/hs2-kit.js");
+const {
+  applySettings,
+  createLog,
+  createMenuBarItem,
+  guard,
+} = require("./lib/vendor/hs2-kit.js");
 
 const DOCK = "com.apple.dock";
 const ICON_SIZE = 19;
@@ -12,12 +17,11 @@ const SETTINGS = [
   "infiniteThreshold",
 ];
 
-/** @type {Map<string, HSMenuBarItem>} the item of each badged app, by bundle ID */
+/** @type {Map<string, ReturnType<typeof createMenuBarItem>>} the menu bar slot of each badged app, by bundle ID */
 const items = new Map();
 /** @type {Map<string, HSImage>} */
 const icons = new Map();
-/** @type {HSMenuBarItem | null} */
-let indicator = null;
+const indicator = createMenuBarItem();
 /** @type {HSTimer | null} */
 let timer = null;
 /** @type {string | null} what is on screen, to leave it alone while unchanged */
@@ -96,46 +100,54 @@ function iconFor(bundleID) {
   return icon;
 }
 
-/** @param {string} bundleID */
-function removeItem(bundleID) {
-  items.get(bundleID)?.destroy();
-  items.delete(bundleID);
+function createItems() {
+  const wanted = new Set(AppBadgeWatcher.appsToWatch);
+  for (const [bundleID, slot] of items) {
+    if (wanted.has(bundleID)) continue;
+    slot.destroy();
+    items.delete(bundleID);
+  }
+  for (const bundleID of [...wanted].reverse()) {
+    if (!items.has(bundleID)) {
+      const slot = createMenuBarItem();
+      slot.item();
+      items.set(bundleID, slot);
+    }
+  }
+  indicator.item();
 }
 
-function hideIndicator() {
-  indicator?.destroy();
-  indicator = null;
+function destroyItems() {
+  for (const slot of items.values()) slot.destroy();
+  items.clear();
+  indicator.destroy();
 }
 
 function showIndicator() {
-  for (const bundleID of [...items.keys()]) removeItem(bundleID);
-  indicator ??= hs.menubar.create();
-  indicator.title = AppBadgeWatcher.nothingIndicator;
+  for (const slot of items.values()) slot.hide();
+  indicator.item().title = AppBadgeWatcher.nothingIndicator;
+  indicator.show();
 }
 
 /** @param {Map<string, number>} badges */
 function render(badges) {
-  const shown = new Set();
-  for (const bundleID of AppBadgeWatcher.appsToWatch) {
+  let anyShown = false;
+  for (const [bundleID, slot] of items) {
     const count = badges.get(bundleID);
-    if (!count) continue;
-    const icon = iconFor(bundleID);
-    if (!icon) continue;
-    let item = items.get(bundleID);
-    if (!item) {
-      item = hs.menubar.create();
-      items.set(bundleID, item);
+    const icon = count ? iconFor(bundleID) : null;
+    if (!count || !icon) {
+      slot.hide();
+      continue;
     }
+    const item = slot.item();
     item.setIcon(icon);
     item.setTooltip(appNamed(bundleID)?.name ?? bundleID);
     item.title = script(count);
-    shown.add(bundleID);
+    slot.show();
+    anyShown = true;
   }
-  if (!shown.size) return showIndicator();
-  for (const bundleID of [...items.keys()]) {
-    if (!shown.has(bundleID)) removeItem(bundleID);
-  }
-  hideIndicator();
+  if (!anyShown) return showIndicator();
+  indicator.hide();
 }
 
 function update() {
@@ -224,6 +236,7 @@ const AppBadgeWatcher = {
     }
     applySettings(AppBadgeWatcher, SETTINGS, options, name);
     rendered = null;
+    if (running) createItems();
     // The timer keeps the interval it was made with, and the watched apps may
     // have changed whether anything needs polling.
     if (running) {
@@ -241,6 +254,7 @@ const AppBadgeWatcher = {
       log.warn("Accessibility is not granted, so badges cannot be read");
     }
     running = true;
+    createItems();
     showIndicator();
     hs.application.on("didLaunch", onLaunch);
     hs.application.on("didTerminate", onQuit);
@@ -257,8 +271,7 @@ const AppBadgeWatcher = {
     }
     running = false;
     stopPolling();
-    hideIndicator();
-    for (const bundleID of [...items.keys()]) removeItem(bundleID);
+    destroyItems();
     icons.clear();
     rendered = null;
     return AppBadgeWatcher;
