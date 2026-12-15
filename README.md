@@ -11,11 +11,13 @@ Download `AppBadgeWatcher.spoon2.zip` from the
 ## Configure
 
 ```js
-hs.spoons
-  .load("AppBadgeWatcher")
-  .configure({ appsToWatch: ["com.microsoft.teams2", "com.microsoft.Outlook"] })
-  .start();
+hs.spoons.use("AppBadgeWatcher", {
+  config: { appsToWatch: ["com.microsoft.teams2", "com.microsoft.Outlook"] },
+  start: true,
+});
 ```
+
+Settings are read when `start()` runs: after changing one, call `start()` again to apply it.
 
 Each badged app gets its own menu bar item: its icon and the count, with a plus sign over
 `infiniteThreshold`. With no badge, `nothingIndicator` is shown. See the

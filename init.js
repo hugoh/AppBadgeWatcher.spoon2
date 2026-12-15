@@ -1,7 +1,6 @@
 // @ts-check
 const { name } = require("./spoon.json");
 const {
-  applySettings,
   createLog,
   createMenuBarItem,
   guard,
@@ -10,12 +9,6 @@ const {
 const DOCK = "com.apple.dock";
 const ICON_SIZE = 19;
 const SUPERSCRIPT = { digits: "⁰¹²³⁴⁵⁶⁷⁸⁹", plus: "⁺" };
-const SETTINGS = [
-  "appsToWatch",
-  "refreshInterval",
-  "nothingIndicator",
-  "infiniteThreshold",
-];
 
 /** @type {Map<string, ReturnType<typeof createMenuBarItem>>} the menu bar slot of each badged app, by bundle ID */
 const items = new Map();
@@ -219,33 +212,6 @@ const AppBadgeWatcher = {
   nothingIndicator: "・",
   /** Counts above this show as a plus sign. */
   infiniteThreshold: 9,
-
-  /**
-   * Sets any of the properties above.
-   * @param {{ appsToWatch?: unknown, refreshInterval?: unknown }} options
-   */
-  configure(options) {
-    if ("appsToWatch" in options && !Array.isArray(options.appsToWatch)) {
-      throw new Error(`${name}: appsToWatch must be an array`);
-    }
-    if (
-      "refreshInterval" in options &&
-      !(Number(options.refreshInterval) > 0)
-    ) {
-      throw new Error(`${name}: refreshInterval must be above 0`);
-    }
-    applySettings(AppBadgeWatcher, SETTINGS, options, name);
-    rendered = null;
-    if (running) createItems();
-    // The timer keeps the interval it was made with, and the watched apps may
-    // have changed whether anything needs polling.
-    if (running) {
-      stopPolling();
-      if (watchedRunning()) startPolling();
-      else showIndicator();
-    }
-    return AppBadgeWatcher;
-  },
 
   /** Shows the menu bar item and watches the badges. */
   start() {
