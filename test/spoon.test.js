@@ -104,7 +104,8 @@ test("counts over infiniteThreshold show as a plus", (t) => {
   dock({ Mail: "12" });
   spoon.start();
   assert.deepEqual(shown(), [[MAIL, "⁺"]]);
-  spoon.configure({ infiniteThreshold: 20 });
+  Object.assign(spoon, { infiniteThreshold: 20 });
+  spoon.start();
   return next().then(() => assert.deepEqual(shown(), [[MAIL, "¹²"]]));
 });
 
@@ -156,14 +157,6 @@ test("items do nothing when clicked", (t) => {
   assert.throws(() => itemFor(MAIL).click(), /no click callback/);
 });
 
-test("configure() no longer knows snoozeOnClick", (t) => {
-  const { spoon } = setup(t);
-  assert.throws(
-    () => spoon.configure({ snoozeOnClick: true }),
-    /unknown setting 'snoozeOnClick'/,
-  );
-});
-
 test("an app without an icon is left out", (t) => {
   const { spoon, ctl, shown } = setup(t, { watch: [MAIL] });
   ctl.missingIcons.add(MAIL);
@@ -197,19 +190,21 @@ test("polls only while a watched app runs", async (t) => {
   assert.deepEqual(shown(), [[MAIL, "⁵"]]);
 });
 
-test("a shorter refreshInterval takes effect while running", async (t) => {
+test("a shorter refreshInterval takes effect when start() is called again", async (t) => {
   const { spoon, dock, shown, ctl } = setup(t);
   spoon.start();
-  spoon.configure({ refreshInterval: 1 });
+  Object.assign(spoon, { refreshInterval: 1 });
+  spoon.start();
   dock({ Mail: "6" });
   await ctl.advance(2);
   assert.deepEqual(shown(), [[MAIL, "⁶"]]);
 });
 
-test("a longer refreshInterval takes effect while running", async (t) => {
+test("a longer refreshInterval takes effect when start() is called again", async (t) => {
   const { spoon, dock, shown, ctl } = setup(t);
   spoon.start();
-  spoon.configure({ refreshInterval: 60 });
+  Object.assign(spoon, { refreshInterval: 60 });
+  spoon.start();
   const before = shown();
   dock({ Mail: "6", Slack: "3" });
   await ctl.advance(30);
@@ -221,43 +216,46 @@ test("a longer refreshInterval takes effect while running", async (t) => {
   ]);
 });
 
-test("watching an app that is already running starts polling at once", (t) => {
+test("watching an app that is already running starts polling at the next start()", (t) => {
   const { spoon, shown } = setup(t, { running: [MAIL], watch: [NOTES] });
   spoon.start();
   assert.deepEqual(shown(), NOTHING);
-  spoon.configure({ appsToWatch: [MAIL] });
+  Object.assign(spoon, { appsToWatch: [MAIL] });
+  spoon.start();
   assert.deepEqual(shown(), [[MAIL, "⁵"]]);
 });
 
-test("no longer watching any running app stops polling and clears the items", async (t) => {
+test("no longer watching any running app stops polling at the next start()", async (t) => {
   const { spoon, ctl, dock, shown } = setup(t, {
     running: [MAIL],
     watch: [MAIL],
   });
   spoon.start();
   assert.deepEqual(shown(), [[MAIL, "⁵"]]);
-  spoon.configure({ appsToWatch: [NOTES] });
+  Object.assign(spoon, { appsToWatch: [NOTES] });
+  spoon.start();
   assert.deepEqual(shown(), NOTHING);
   dock({ Mail: "9" });
   await ctl.advance(60);
   assert.deepEqual(shown(), NOTHING);
 });
 
-test("changing the watched apps keeps polling while one still runs", async (t) => {
+test("changing the watched apps keeps polling at the next start() while one still runs", async (t) => {
   const { spoon, ctl, dock, shown } = setup(t);
   spoon.start();
-  spoon.configure({ appsToWatch: [SLACK] });
+  Object.assign(spoon, { appsToWatch: [SLACK] });
+  spoon.start();
   assert.deepEqual(shown(), [[SLACK, "³"]]);
   dock({ Slack: "4" });
   await ctl.advance(spoon.refreshInterval);
   assert.deepEqual(shown(), [[SLACK, "⁴"]]);
 });
 
-test("configure() does not start polling while nothing is running", async (t) => {
+test("changing settings does not start polling while nothing is running", async (t) => {
   const { spoon, ctl, shown } = setup(t, { running: [NOTES] });
-  spoon.configure({ refreshInterval: 1 });
+  Object.assign(spoon, { refreshInterval: 1 });
   spoon.start();
-  spoon.configure({ refreshInterval: 2 });
+  Object.assign(spoon, { refreshInterval: 2 });
   await ctl.advance(10);
   assert.deepEqual(shown(), NOTHING);
   ctl.launch({ bundleID: MAIL, name: "Mail" });
@@ -318,35 +316,12 @@ test("warns when Accessibility is not granted", (t) => {
   assert.match(String(warn.mock.calls[0].arguments[0]), /Accessibility/);
 });
 
-test("configure() rejects settings that do not exist", (t) => {
-  const { spoon } = setup(t);
-  assert.throws(
-    () => spoon.configure({ grayscaleIcon: true }),
-    /unknown setting 'grayscaleIcon'/,
-  );
-});
-
 test("a quit app's item goes at once while another watched app runs", (t) => {
   const { spoon, ctl, dock, shown } = setup(t);
   spoon.start();
   dock({ Mail: "5" });
   ctl.quit(SLACK);
   assert.deepEqual(shown(), [[MAIL, "⁵"]]);
-});
-
-test("configure() rejects values that would break polling", (t) => {
-  const { spoon } = setup(t);
-  spoon.start();
-  assert.throws(
-    () => spoon.configure({ appsToWatch: MAIL }),
-    /appsToWatch must be an array/,
-  );
-  assert.throws(
-    () => spoon.configure({ refreshInterval: 0 }),
-    /refreshInterval must be above 0/,
-  );
-  assert.deepEqual(spoon.appsToWatch, [MAIL, SLACK]);
-  assert.equal(spoon.refreshInterval, 15);
 });
 
 test("a failure when an app launches is logged, not thrown", (t) => {
