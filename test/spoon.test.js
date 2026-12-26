@@ -344,3 +344,14 @@ test("two watched apps with one name: the first is shown, a debug line says so",
   assert.deepEqual(shown(), [[MAIL, "⁵"]]);
   assert.match(String(debug.mock.calls[0].arguments[0]), /same name/);
 });
+
+test("names each menu bar item, so that macOS keeps its position", (t) => {
+  const { ctl, spoon } = setup(t);
+  spoon.start();
+  assert.deepEqual(
+    ctl.menubarItems.map((r) => r.autosaveName).sort(),
+    [...spoon.appsToWatch, "indicator"]
+      .map((id) => `AppBadgeWatcher.${id}`)
+      .sort(),
+  );
+});

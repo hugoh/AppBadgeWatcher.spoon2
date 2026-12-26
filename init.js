@@ -14,7 +14,7 @@ const SUPERSCRIPT = { digits: "⁰¹²³⁴⁵⁶⁷⁸⁹", plus: "⁺" };
 const items = new Map();
 /** @type {Map<string, HSImage>} */
 const icons = new Map();
-const indicator = createMenuBarItem();
+const indicator = createMenuBarItem(`${name}.indicator`);
 /** @type {HSTimer | null} */
 let timer = null;
 /** @type {string | null} what is on screen, to leave it alone while unchanged */
@@ -102,7 +102,7 @@ function createItems() {
   }
   for (const bundleID of [...wanted].reverse()) {
     if (!items.has(bundleID)) {
-      const slot = createMenuBarItem();
+      const slot = createMenuBarItem(`${name}.${bundleID}`);
       slot.item();
       items.set(bundleID, slot);
     }

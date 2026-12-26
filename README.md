@@ -43,7 +43,8 @@ Each badged app gets its own menu bar item: its icon and the count, with a plus 
 `infiniteThreshold`. With no badge, `nothingIndicator` is shown. See the
 [API reference](https://appbadgewatcher-spoon2.larve.net/api/) for every setting.
 
-Reading badges needs Accessibility permission. Menu bar positions are not remembered across reloads.
+Reading badges needs Accessibility permission. Each menu bar item stays where you ⌘-drag it, across reloads and restarts.
+AppBadgeWatcher needs Hammerspoon 2 2.0.0 or later.
 
 ## Develop
 
